@@ -229,7 +229,7 @@
             <h1 id="game1Title">Identifica las partes del aparato digestivo</h1>
         </header>
         <div class="game-info">
-            <div class="timer" id="timerDisplay">00:00.0</div>
+            <div class="timer" id="timerDisplay">00:00.00</div>
             <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
         </div>
         <div class="game1-wrapper">
@@ -253,7 +253,7 @@
             <div class="subtitle" id="game2Subtitle">Ordena las fases</div>
         </header>
         <div class="game-info">
-            <div class="timer" id="timerDisplay2">00:00.0</div>
+            <div class="timer" id="timerDisplay2">00:00.00</div>
             <div class="progress-bar"><div class="progress-fill" id="progressFill2"></div></div>
         </div>
         <div class="game2-wrapper">
@@ -272,7 +272,7 @@
             <div id="scoreLabel" style="font-weight:700; color:var(--blue-700); font-size:1.1rem;">Puntuación:</div>
             <div class="final-score" id="finalScore">100</div>
             <div class="message" id="finalMessage">¡Estu...pendo! ¡Puntuación perfecta!</div>
-            <div class="time-info" id="finalTime">Tiempo: 01:23.5</div>
+            <div class="time-info" id="finalTime">Tiempo: 01:23.50</div>
             <div class="credit">Creado por Manuel J. Ventura</div>
             <img class="school-logo" src="https://raw.githubusercontent.com/ManuelVS8/Efectos_audio/refs/heads/main/Siurot.png" alt="Logo Siurot">
             <button class="btn btn-primary" id="backBtn">Volver al menú</button>
@@ -284,7 +284,7 @@
 <div class="modal-overlay" id="submitModal">
     <div class="modal-content">
         <h2 id="modalTitle">¡Juego Terminado!</h2>
-        <p id="modalTimeLabel">Tu tiempo: <span id="modalTime">01:23.5</span></p>
+        <p id="modalTimeLabel">Tu tiempo: <span id="modalTime">01:23.50</span></p>
         <input class="modal-input" id="playerName" placeholder="Nombre" maxlength="15" />
         <input class="modal-input" id="playerSurname" placeholder="Apellido" maxlength="15" />
         <button class="btn btn-primary" id="submitScoreBtn">Guardar</button>
@@ -568,7 +568,7 @@ function applyLanguage(lang) {
     document.getElementById('hofPoints').innerHTML = t.hofPoints;
     document.getElementById('hofTime').innerHTML = t.hofTime;
     document.getElementById('modalTitle').innerHTML = t.modalTitle;
-    document.getElementById('modalTimeLabel').innerHTML = t.modalTimeLabel + ' <span id="modalTime">00:00.0</span>';
+    document.getElementById('modalTimeLabel').innerHTML = t.modalTimeLabel + ' <span id="modalTime">00:00.00</span>';
     document.getElementById('submitScoreBtn').innerHTML = t.modalSave;
     document.getElementById('discardScoreBtn').innerHTML = t.modalCancel;
     document.getElementById('playerName').placeholder = t.namePlaceholder;
@@ -867,15 +867,16 @@ function startTimer() {
         const elapsed = Date.now() - startTime;
         document.getElementById('timerDisplay').textContent = formatTime(elapsed);
         document.getElementById('timerDisplay2').textContent = formatTime(elapsed);
-    }, 100);
+    }, 10);
 }
 
 function formatTime(ms) {
-    const secs = Math.floor(ms / 1000);
-    const tenths = Math.floor((ms % 1000) / 100);
-    const mins = Math.floor(secs / 60);
-    const sec = secs % 60;
-    return `${mins.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}.${tenths}`;
+    const totalCentisecs = Math.floor(ms / 10);
+    const centisecs = totalCentisecs % 100;
+    const totalSecs = Math.floor(totalCentisecs / 100);
+    const sec = totalSecs % 60;
+    const mins = Math.floor(totalSecs / 60);
+    return `${mins.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}.${centisecs.toString().padStart(2,'0')}`;
 }
 
 function getElapsedSeconds() {
