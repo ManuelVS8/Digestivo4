@@ -92,7 +92,7 @@
 
         /* Pantalla Resumen */
         .summary-wrapper { display:flex; flex-direction:column; align-items:center; gap:1.5rem; flex:1; padding:1rem 0; }
-        .summary-container { width:100%; max-width:850px; background:var(--panel); 
+        .summary-container { width:100%; max-width:850px; background:var(--panel); border:2px solid var(--blue-700);
             border-radius:16px; padding:1.8rem; box-shadow:0 6px 16px rgba(37,79,186,.1); }
         .summary-list { list-style:disc; padding-left:1.4rem; }
         .summary-list li { margin-bottom:1.1rem; color:var(--blue-700); line-height:1.8; font-size:clamp(.9rem,2.3vw,1.05rem); }
@@ -117,6 +117,7 @@
         .hotspot { position:absolute; border:2px solid #000; background:#fff; cursor:pointer; border-radius:8px;
             transition:background-color .15s ease; }
         .hotspot:hover { background:#f5f5f5; }
+        .hotspot.shake { animation:shakeAnim .4s ease; }
 
         /* Pantalla Juego 2: Ordenar Fases */
         .game2-wrapper { display:flex; flex-direction:column; align-items:center; gap:1.2rem; flex:1; padding:.5rem 0 1rem; }
@@ -134,6 +135,7 @@
         .check-btn { width:100%; max-width:300px; margin-top:1.5rem; }
         .phase-card.correct .phase-text { color:var(--green); font-weight:900; }
         .phase-card.incorrect .phase-text { color:var(--red); font-weight:900; }
+        .phase-card.shake { animation:shakeAnim .4s ease; }
 
         /* Pantalla Final */
         .results { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; gap:1.2rem; padding:1rem; }
@@ -445,7 +447,7 @@ let isMuted = false;
 let startTime = 0;
 let timerInterval = null;
 let totalAttempts = 0;
-let correctInteractions = 0; // Contador de interacciones correctas (máx 16)
+let totalErrors = 0; // Contador de errores cometidos (cada uno resta 100/16 puntos)
 let game1Attempts = 0;
 let game2Attempts = 0;
 let currentScreen = 'start';
@@ -651,7 +653,7 @@ document.getElementById('continueBtn').addEventListener('click', () => {
 ===================================================== */
 function initGame1() {
     totalAttempts = 0;
-    correctInteractions = 0;
+    totalErrors = 0;
     game1Attempts = 0;
     game1Completed = [];
     game1OriginalOrder = [...Array(9).keys()];
@@ -705,7 +707,6 @@ function checkGame1Answer(idx) {
     const hotspot = document.querySelector(`[data-index="${idx}"]`);
     
     if (correct) {
-        correctInteractions++; // Incrementar contador de aciertos
         hotspot.style.backgroundColor = '#2ecc71';
         playSound('correcto');
         game1Completed.push(game1Shuffled[game1CurrentIndex]);
@@ -715,11 +716,16 @@ function checkGame1Answer(idx) {
             showGame1Word();
         }, 200);
     } else {
+        totalErrors++; // Cada error resta 100/16 puntos
         hotspot.style.backgroundColor = '#e74c3c';
+        hotspot.classList.add('shake');
         playSound('error');
         setTimeout(() => {
             hotspot.style.backgroundColor = '#fff';
         }, 200);
+        setTimeout(() => {
+            hotspot.classList.remove('shake');
+        }, 400);
     }
 }
 
@@ -795,38 +801,39 @@ function movePhase(pos, dir) {
 
 document.getElementById('checkPhasesBtn').addEventListener('click', () => {
     playSound('tap');
-    const btn = document.getElementById('checkPhasesBtn');
-    if (btn.disabled) return; // Solo se permite un intento
-    btn.disabled = true;
-
     totalAttempts++;
     game2Attempts++;
     const cards = document.querySelectorAll('.phase-card');
-    let correctCount = 0;
+    let allCorrect = true;
     cards.forEach((card, i) => {
         const isCorrect = game2Shuffled[i] === i;
         if (isCorrect) {
             card.classList.add('correct');
-            playSound('correcto');
-            correctCount++;
+            card.classList.remove('incorrect');
         } else {
             card.classList.add('incorrect');
-            playSound('error');
+            card.classList.remove('correct');
+            card.classList.add('shake');
+            totalErrors++; // Cada fase mal colocada resta 100/16 puntos
+            allCorrect = false;
         }
     });
-
-    // Cada fase correctamente colocada suma una interacción correcta (máx 7)
-    correctInteractions += correctCount;
     updateProgress();
-
-    // Bloquear reordenación tras comprobar (un único intento)
-    document.querySelectorAll('.phase-btn').forEach(b => b.disabled = true);
-
-    setTimeout(() => {
-        window.speechSynthesis.cancel();
-        playSound('completado');
-        setTimeout(() => endGame(), 1000);
-    }, 800);
+    if (allCorrect) {
+        playSound('correcto');
+        setTimeout(() => {
+            window.speechSynthesis.cancel();
+            playSound('completado');
+            setTimeout(() => endGame(), 1000);
+        }, 500);
+    } else {
+        playSound('error');
+        setTimeout(() => {
+            cards.forEach(card => {
+                card.classList.remove('correct', 'incorrect', 'shake');
+            });
+        }, 1500);
+    }
 });
 
 /* ====================================================
@@ -880,7 +887,9 @@ function getElapsedSeconds() {
 ===================================================== */
 function updateProgress() {
     const total = 16; // 9 del juego 1 + 7 del juego 2
-    const percent = (correctInteractions / total) * 100;
+    const game2CorrectCount = document.querySelectorAll('.phase-card.correct').length;
+    const completed = game1Completed.length + game2CorrectCount;
+    const percent = Math.min(100, (completed / total) * 100);
     document.getElementById('progressFill').style.width = percent + '%';
     if (document.getElementById('progressFill2')) {
         document.getElementById('progressFill2').style.width = percent + '%';
@@ -900,10 +909,10 @@ function endGame() {
 }
 
 function calcularPuntuacionFinal() {
-    // Cada acierto (9 partes del aparato + 7 fases ordenadas = 16) vale 100/16 puntos
-    let puntuacion = correctInteractions * (100 / 16);
+    // La puntuación empieza en 100 y cada error resta 100/16 puntos
+    let puntuacion = 100 - (totalErrors * (100 / 16));
     puntuacion = Math.round(puntuacion);
-    puntuacion = Math.max(0, Math.min(100, puntuacion)); // Limita entre 0 y 100
+    puntuacion = Math.max(0, Math.min(100, puntuacion)); // Nunca negativa, máximo 100
     return puntuacion;
 }
 
@@ -1026,8 +1035,8 @@ function submitScore() {
 
 document.getElementById('submitScoreBtn').addEventListener('click', submitScore);
 document.getElementById('discardScoreBtn').addEventListener('click', () => {
+    playSound('tap');
     document.getElementById('submitModal').classList.remove('active');
-    showScreen('start');
 });
 
 document.getElementById('playerSurname').addEventListener('keypress', (e) => {
