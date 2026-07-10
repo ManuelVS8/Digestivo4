@@ -92,12 +92,23 @@
 
         /* Pantalla Resumen */
         .summary-wrapper { display:flex; flex-direction:column; align-items:center; gap:1.5rem; flex:1; padding:1rem 0; }
-        .summary-container { width:100%; max-width:850px; background:var(--panel); border:2px solid var(--blue-700);
-            border-radius:16px; padding:1.8rem; box-shadow:0 6px 16px rgba(37,79,186,.1); }
+        .summary-container { width:100%; max-width:850px; display:flex; flex-direction:column; gap:1.2rem; }
+        .summary-block { border-radius:16px; padding:1.5rem 1.7rem; border:2px solid; }
+        .summary-block-title { font-size:clamp(1.1rem,3vw,1.35rem); font-weight:800; margin-bottom:.7rem; }
+        .summary-block p.intro { color:var(--blue-dark); margin-bottom:.6rem; font-size:clamp(.9rem,2.3vw,1.02rem); }
         .summary-list { list-style:disc; padding-left:1.4rem; }
-        .summary-list li { margin-bottom:1.1rem; color:var(--blue-700); line-height:1.8; font-size:clamp(.9rem,2.3vw,1.05rem); }
+        .summary-list li { margin-bottom:.9rem; line-height:1.7; font-size:clamp(.9rem,2.3vw,1.02rem); color:var(--blue-dark); }
         .summary-list li:last-child { margin-bottom:0; }
-        .keyword { color:var(--orange); font-weight:900; }
+        .keyword { font-weight:900; }
+        .summary-block.block-blue { background:#E8EAFF; border-color:var(--blue-600); }
+        .summary-block.block-blue .summary-block-title { color:var(--blue-600); }
+        .summary-block.block-blue .keyword { color:var(--blue-600); }
+        .summary-block.block-orange { background:#FFF1E0; border-color:var(--orange); }
+        .summary-block.block-orange .summary-block-title { color:var(--orange-700); }
+        .summary-block.block-orange .keyword { color:var(--orange-700); }
+        .summary-block.block-yellow { background:#FFF9DB; border-color:#e8b910; }
+        .summary-block.block-yellow .summary-block-title { color:#a17f00; }
+        .summary-block.block-yellow .keyword { color:#a17f00; }
 
         /* Pantalla Juego 1: Hotspot */
         .game1-wrapper { display:flex; flex-direction:column; align-items:center; gap:1rem; flex:1; padding:.2rem 0 1rem; }
@@ -356,22 +367,52 @@ const game2Data = {
 ===================================================== */
 const summaryData = {
     es: [
-        "El alimento entra en la boca y, con los dientes y la saliva, se forma el bolo alimenticio",
-        "El bolo alimenticio pasa por la faringe, el esófago y llega al estómago",
-        "El bolo alimenticio se mezcla con los jugos del estómago y se convierte en una papilla",
-        "La papilla pasa al intestino delgado y se mezcla con los jugos del hígado y del páncreas y se separan los nutrientes",
-        "Los nutrientes pasan a la sangre",
-        "Los desechos pasan al intestino grueso se convierten en heces",
-        "Las heces se expulsan por el ano"
+        {
+            heading: "1. Ingestión:",
+            items: [
+                "El alimento entra en la boca y, con los dientes y la saliva, se forma el bolo alimenticio",
+                "El bolo alimenticio pasa por la faringe, el esófago y llega al estómago"
+            ]
+        },
+        {
+            heading: "2. Digestión:",
+            items: [
+                "El bolo alimenticio se mezcla con los jugos del estómago y se convierte en una papilla",
+                "La papilla pasa al intestino delgado y se mezcla con los jugos del hígado y del páncreas y se separan los nutrientes"
+            ]
+        },
+        {
+            heading: "3. Absorción y expulsión:",
+            items: [
+                "Los nutrientes pasan a la sangre",
+                "Los desechos pasan al intestino grueso se convierten en heces",
+                "Las heces se expulsan por el ano"
+            ]
+        }
     ],
     en: [
-        "Food enters the mouth and, with teeth and saliva, forms the food bolus",
-        "The food bolus passes through the pharynx, oesophagus and reaches the stomach",
-        "The food bolus mixes with stomach juices and becomes a paste",
-        "The paste passes into the small intestine and mixes with liver and pancreas juices where nutrients are separated",
-        "Nutrients pass into the blood",
-        "Waste passes to the large intestine and becomes faeces",
-        "Faeces are expelled through the anus"
+        {
+            heading: "1. Ingestion:",
+            items: [
+                "Food enters the mouth and, with teeth and saliva, forms the food bolus",
+                "The food bolus passes through the pharynx, oesophagus and reaches the stomach"
+            ]
+        },
+        {
+            heading: "2. Digestion:",
+            items: [
+                "The food bolus mixes with stomach juices and becomes a paste",
+                "The paste passes into the small intestine and mixes with liver and pancreas juices where nutrients are separated"
+            ]
+        },
+        {
+            heading: "3. Absorption and expulsion:",
+            items: [
+                "Nutrients pass into the blood",
+                "Waste passes to the large intestine and becomes faeces",
+                "Faeces are expelled through the anus"
+            ]
+        }
     ]
 };
 
@@ -452,6 +493,7 @@ let game1Attempts = 0;
 let game2Attempts = 0;
 let currentScreen = 'start';
 let isHofLoading = false;
+let lastElapsedSeconds = 0; // Guarda el tiempo final en segundos para enviarlo al HOF
 
 // Variables para Juego 1
 let game1CurrentIndex = 0;
@@ -638,8 +680,20 @@ function buildSummary() {
         return result;
     };
     
-    const itemsHTML = data.map((text) => `<li>${highlightKeywords(text)}</li>`).join('');
-    container.innerHTML = `<ul class="summary-list">${itemsHTML}</ul>`;
+    const blockColors = ['block-blue', 'block-orange', 'block-yellow'];
+    
+    const blocksHTML = data.map((section, idx) => {
+        const itemsHTML = section.items.map((text) => `<li>${highlightKeywords(text)}</li>`).join('');
+        const colorClass = blockColors[idx % blockColors.length];
+        return `
+            <div class="summary-block ${colorClass}">
+                <div class="summary-block-title">${section.heading}</div>
+                <ul class="summary-list">${itemsHTML}</ul>
+            </div>
+        `;
+    }).join('');
+    
+    container.innerHTML = blocksHTML;
 }
 
 document.getElementById('continueBtn').addEventListener('click', () => {
@@ -879,6 +933,13 @@ function formatTime(ms) {
     return `${mins.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}.${centisecs.toString().padStart(2,'0')}`;
 }
 
+function formatTimeFromSeconds(value) {
+    // Convierte un valor de segundos (numérico o string, ej: 45.2 o "83.47") a formato MM:SS.cc
+    const secondsNum = parseFloat(value);
+    if (isNaN(secondsNum)) return '00:00.00';
+    return formatTime(secondsNum * 1000);
+}
+
 function getElapsedSeconds() {
     return (Date.now() - startTime) / 1000;
 }
@@ -905,6 +966,7 @@ function endGame() {
     window.speechSynthesis.cancel();
     const score = calcularPuntuacionFinal();
     const time = getElapsedSeconds();
+    lastElapsedSeconds = time;
     showFinalScreen(score, time);
     showSubmitModal(time, score);
 }
@@ -978,7 +1040,7 @@ function loadHallOfFame() {
                     <td>${i+1}</td>
                     <td>${row.name} ${row.surname}</td>
                     <td>${row.score}</td>
-                    <td>${row.time}</td>
+                    <td>${formatTimeFromSeconds(row.time)}</td>
                 </tr>
             `).join('');
         } else {
@@ -1006,7 +1068,7 @@ function submitScore() {
     const name = document.getElementById('playerName').value.trim();
     const surname = document.getElementById('playerSurname').value.trim();
     const score = parseInt(document.getElementById('finalScore').innerHTML);
-    const time = document.getElementById('modalTime').innerHTML;
+    const time = Math.round(lastElapsedSeconds * 100) / 100; // Segundos con precisión de centésimas
     
     if (!name || !surname) {
         alert(i18n[currentLang].namePlaceholder + ' y ' + i18n[currentLang].surnamePlaceholder + ' son requeridos');
